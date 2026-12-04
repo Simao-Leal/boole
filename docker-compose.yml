@@ -1,0 +1,9 @@
+services:
+  boole:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${BOOLE_PORT:-3000}:3000"
+    environment:
+      # Any long random string. Keep it secret and stable: it decides which puzzle each seed gives.
+      PUZZLE_SALT: "${PUZZLE_SALT:?set PUZZLE_SALT in .env}"

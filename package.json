@@ -1,0 +1,14 @@
+{
+  "name": "boole",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A code-breaking deduction game with endless generated puzzles",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
