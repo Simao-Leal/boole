@@ -1,17 +1,13 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generate, DIFFICULTIES } from './generator.js';
+import { httpError } from './http-error.js';
+import { puzzle, publicVerifiers, solve } from './puzzles.js';
+import * as rooms from './rooms.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
-
-// The salt keeps solutions unpredictable from the seed alone. Set PUZZLE_SALT to a fixed
-// value in production so a seed always gives the same puzzle across restarts.
-const SALT = process.env.PUZZLE_SALT || randomBytes(16).toString('hex');
-if (!process.env.PUZZLE_SALT) console.warn('PUZZLE_SALT not set: puzzles will change when the server restarts.');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -21,27 +17,9 @@ const TYPES = {
   '.ico': 'image/x-icon',
 };
 
-const cache = new Map();
-function puzzle(difficulty, seed) {
-  if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw httpError(400, 'unknown difficulty');
-  if (typeof seed !== 'string' || !/^[A-Z0-9]{1,16}$/.test(seed)) throw httpError(400, 'bad seed');
-  const key = `${difficulty}:${seed}`;
-  let p = cache.get(key);
-  if (!p) {
-    p = generate(difficulty, seed, SALT);
-    cache.set(key, p);
-    if (cache.size > 5000) cache.delete(cache.keys().next().value);
-  }
-  return p;
-}
-
-function httpError(status, message) {
-  return Object.assign(new Error(message), { status });
-}
-
 function readCode(code) {
   const ok = Array.isArray(code) && code.length === 3 && code.every((x) => Number.isInteger(x) && x >= 1 && x <= 5);
-  if (!ok) throw httpError(400, 'bad code');
+  if (!ok) throw httpError(400, 'bad-code');
   return code;
 }
 
@@ -49,40 +27,65 @@ async function readJson(req) {
   let body = '';
   for await (const chunk of req) {
     body += chunk;
-    if (body.length > 2000) throw httpError(413, 'body too large');
+    if (body.length > 2000) throw httpError(413, 'body-too-large');
   }
   try {
-    return JSON.parse(body);
-  } catch {
-    throw httpError(400, 'bad json');
-  }
+    const data = JSON.parse(body || '{}');
+    if (data && typeof data === 'object') return data;
+  } catch { /* fall through */ }
+  throw httpError(400, 'bad-json');
 }
 
 async function api(req, url) {
-  if (req.method === 'GET' && url.pathname === '/api/puzzle') {
-    const p = puzzle(url.searchParams.get('d'), url.searchParams.get('s'));
-    return {
-      verifiers: p.verifiers.map(({ card }) => ({ title: card.title, rules: card.rules.map((r) => r.text) })),
-    };
+  const path = url.pathname;
+  const post = req.method === 'POST';
+  if (req.method !== 'GET' && !post) throw httpError(405, 'bad-method');
+
+  // Solo play: the puzzle is identified by difficulty and seed.
+  if (!post && path === '/api/puzzle') {
+    return { verifiers: publicVerifiers(puzzle(url.searchParams.get('d'), url.searchParams.get('s'))) };
   }
-  if (req.method === 'POST' && url.pathname === '/api/test') {
+  if (post && path === '/api/test') {
     const body = await readJson(req);
-    const p = puzzle(body.d, body.s);
-    const [a, b, c] = readCode(body.code);
-    const v = p.verifiers[body.verifier];
-    if (!v) throw httpError(400, 'bad verifier');
-    return { pass: v.rule.test([a, b, c]) };
+    const v = puzzle(body.d, body.s).verifiers[body.verifier];
+    if (!v) throw httpError(400, 'bad-verifier');
+    return { pass: v.rule.test(readCode(body.code)) };
   }
-  if (req.method === 'POST' && url.pathname === '/api/solve') {
+  if (post && path === '/api/solve') {
     const body = await readJson(req);
-    const p = puzzle(body.d, body.s);
-    const code = readCode(body.code);
-    return {
-      correct: code.every((x, i) => x === p.solution[i]),
-      checks: p.verifiers.map((v) => v.rule.test(code)),
-    };
+    return solve(puzzle(body.d, body.s), readCode(body.code));
   }
-  throw httpError(404, 'not found');
+
+  // Classroom rooms.
+  if (post && path === '/api/rooms') {
+    const body = await readJson(req);
+    return rooms.create(body.levels, body.codes);
+  }
+  const m = /^\/api\/rooms\/([A-Z]{5})(?:\/(.+))?$/.exec(path);
+  if (!m) throw httpError(404, 'not-found');
+  const room = rooms.get(m[1]);
+  const rest = m[2] || '';
+
+  if (!post) {
+    const tok = url.searchParams.get('t');
+    if (!rest) return rooms.board(room);
+    if (rest === 'me') return rooms.me(room, tok);
+    const lv = /^levels\/(\d{1,2})$/.exec(rest);
+    if (lv) return rooms.level(room, tok, Number(lv[1]));
+    throw httpError(404, 'not-found');
+  }
+
+  const body = await readJson(req);
+  if (rest === 'join') return rooms.join(room, body.name);
+  if (rest === 'start') return rooms.start(room, body.hostKey);
+  if (rest === 'end') return rooms.end(room, body.hostKey);
+  if (rest === 'kick') return rooms.kick(room, body.hostKey, body.playerId);
+  const lv = /^levels\/(\d{1,2})\/(test|next|solve)$/.exec(rest);
+  if (!lv) throw httpError(404, 'not-found');
+  const n = Number(lv[1]);
+  if (lv[2] === 'test') return rooms.test(room, body.token, n, readCode(body.code), body.verifier);
+  if (lv[2] === 'next') return rooms.next(room, body.token, n);
+  return rooms.solve(room, body.token, n, readCode(body.code));
 }
 
 async function serveStatic(url, res) {
@@ -93,7 +96,7 @@ async function serveStatic(url, res) {
   try {
     data = await readFile(file);
   } catch {
-    throw httpError(404, 'not found');
+    throw httpError(404, 'not-found');
   }
   res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
   res.end(data);
@@ -113,6 +116,6 @@ createServer(async (req, res) => {
     const status = err.status || 500;
     if (status === 500) console.error(err);
     res.writeHead(status, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ error: status === 500 ? 'server error' : err.message }));
+    res.end(JSON.stringify({ error: status === 500 ? 'server-error' : err.message }));
   }
 }).listen(PORT, () => console.log(`Boole listening on http://localhost:${PORT}`));

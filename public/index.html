@@ -28,6 +28,12 @@
     <form method="dialog"><button class="btn" id="help-close"></button></form>
   </dialog>
 
-  <script type="module" src="/app.js"></script>
+  <dialog id="qr" class="modal qr-modal">
+    <div id="qr-body"></div>
+    <form method="dialog"><button class="btn" id="qr-close"></button></form>
+  </dialog>
+
+  <script src="/vendor/qrcode.js"></script>
+  <script type="module" src="/main.js"></script>
 </body>
 </html>

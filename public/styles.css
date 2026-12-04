@@ -194,9 +194,74 @@ button:disabled { cursor: not-allowed; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 
+/* Classroom pages */
+.page { display: grid; gap: var(--cell); align-content: start; max-width: 620px; margin: 0 auto; padding: var(--cell); }
+.page-mid { max-width: 980px; }
+.page-wide { max-width: 1320px; }
+.page-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--cell); align-items: start; }
+.page-title { margin: 0; font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; }
+.page .error, .page .hint, .notice { margin: 0; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-weight: 600; }
+.waiting-room { margin: var(--cell) 0; font: 700 2.2rem/1.2 var(--hand); text-align: center; }
+
+.form { display: grid; gap: 14px; }
+.form h2 { margin: 0; }
+.form label { display: grid; gap: 4px; font-weight: 600; }
+.form input, .form textarea { width: 100%; padding: 9px 10px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); font: inherit; color: inherit; }
+.form textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; text-transform: uppercase; }
+.form .code-input { font-weight: 800; font-size: 1.4rem; letter-spacing: 0.2em; text-transform: uppercase; }
+.form .btn { justify-self: start; }
+.counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+.levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.level { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 16px; text-align: left; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; }
+.level:hover { background: #eef3fc; }
+.level-name { font-weight: 800; font-size: 1.15rem; }
+.level-d, .level small { color: var(--pencil); }
+.level-status { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+.room-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 18px 24px; }
+.room-join { margin: 0; color: var(--pencil); font-size: 1.15rem; }
+.room-code { margin: 0; font-weight: 800; font-size: clamp(3rem, 9vw, 6.5rem); line-height: 1; letter-spacing: 0.1em; }
+.qr { display: block; width: 100%; height: auto; }
+.qr-button { display: grid; gap: 4px; width: 170px; padding: 0; border: 0; background: none; color: var(--pencil); font-size: 0.85rem; text-align: center; }
+.qr-button .qr { border: 2px solid var(--ink); border-radius: 6px; }
+.qr-modal { width: min(640px, 92vw); text-align: center; }
+.qr-modal .qr { width: min(100%, 62vh); margin: 0 auto 12px; }
+.qr-modal .room-join { margin: 6px 0 18px; word-break: break-all; }
+.room-controls { margin-left: auto; }
+.room-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.room-status { font: 700 1.6rem/1 var(--hand); color: var(--pencil); }
+.room-running { color: var(--green); }
+.btn-big { padding: 12px 28px; font-size: 1.3rem; }
+
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { display: flex; align-items: center; gap: 6px; padding: 6px 16px; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; font-weight: 600; font-size: 1.25rem; }
+.kick { width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--pencil); font-size: 1.2rem; line-height: 1; }
+.kick:hover { background: var(--red); color: #fff; }
+
+.board-wrap { overflow-x: auto; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); }
+.board { width: 100%; border-collapse: collapse; font-size: 1.2rem; text-align: center; }
+.board th, .board td { padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+.board tbody tr:last-child td { border-bottom: 0; }
+.board thead th { border-bottom: 2px solid var(--ink); font-weight: 800; vertical-align: bottom; }
+.board th small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--pencil); }
+.board .name { text-align: left; font-weight: 800; }
+.board .rank { font: 700 1.7rem/1 var(--hand); color: var(--pencil); }
+.board .total { font-weight: 800; }
+.board .cell { font: 700 1.6rem/1 var(--hand); }
+.board .cell small { margin-left: 6px; font: 400 0.85rem var(--print); color: var(--pencil); }
+.board .cell .playing { margin: 0; }
+
 @media (max-width: 960px) {
-  .game { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 14px; }
+  .game { padding: 14px; gap: 14px; }
   .verifiers { gap: 14px; }
-  .desk { position: static; gap: 14px; }
+  /* On a phone the code picker comes first, then the cards, then the log and notes. */
+  .game { display: flex; flex-direction: column; align-items: stretch; }
+  .desk { display: contents; }
+  .sheet-title { order: -2; }
+  .panel-code { order: -1; }
+  .page { padding: 14px; gap: 14px; }
+  .page-cols { grid-template-columns: 1fr; gap: 14px; }
   .top { padding: 12px 14px; }
 }
